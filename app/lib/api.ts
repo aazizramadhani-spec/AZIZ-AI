@@ -5,7 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export function apiErrorMessage(detail: unknown, fallback: string): string {
   if (typeof detail === "string" && detail.trim()) return detail;
@@ -33,13 +33,13 @@ export function apiErrorMessage(detail: unknown, fallback: string): string {
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       credentials: "include",
       headers: { ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...init.headers },
     });
   } catch {
-    throw new ApiError("Backend AZIZ AI tidak dapat dijangkau. Pastikan FastAPI aktif di localhost:8000.", 0);
+    throw new ApiError("Backend AZIZ AI tidak dapat dijangkau. Pastikan FastAPI aktif dan NEXT_PUBLIC_API_URL sudah benar.", 0);
   }
 
   const data = response.status === 204 ? null : await response.json().catch(() => null);
@@ -47,7 +47,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return data as T;
 }
 
-export const apiUrl = (path: string) => `${API_BASE}${path}`;
+export const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
 
 export async function downloadApiFile(path: string, payload: unknown): Promise<void> {
   let response: Response;
@@ -57,7 +57,7 @@ export async function downloadApiFile(path: string, payload: unknown): Promise<v
       body: JSON.stringify(payload),
     });
   } catch {
-    throw new ApiError("Backend AZIZ AI tidak dapat dijangkau. Pastikan FastAPI aktif di localhost:8000.", 0);
+    throw new ApiError("Backend AZIZ AI tidak dapat dijangkau. Pastikan FastAPI aktif dan NEXT_PUBLIC_API_URL sudah benar.", 0);
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);

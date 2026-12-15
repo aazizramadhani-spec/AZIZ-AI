@@ -1,3 +1,6 @@
+import re
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -5,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str
-    frontend_origins: str = "http://localhost:3000"
+    frontend_origins: str = "http://localhost:3000,http://localhost:5173"
     allowed_origins_extra: str = Field(default="", validation_alias=AliasChoices("ALLOWED_ORIGINS", "ALLOWED_ORIGINS_EXTRA"))
     session_cookie_name: str = "aziz_session"
     session_ttl_hours: int = 168
@@ -16,7 +19,7 @@ class Settings(BaseSettings):
     google_redirect_uri: str = "http://localhost:8000/api/auth/google/callback"
     frontend_url: str = "http://localhost:3000"
     google_default_quota: int = 10000
-    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = ""
     ollama_timeout_seconds: int = 90
     ollama_vision_model: str | None = None
@@ -35,9 +38,15 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
         if value.startswith("postgres://"):
-            return "postgresql+psycopg://" + value.removeprefix("postgres://")
-        if value.startswith("postgresql://"):
-            return "postgresql+psycopg://" + value.removeprefix("postgresql://")
+            value = "postgresql+psycopg://" + value.removeprefix("postgres://")
+        elif value.startswith("postgresql://"):
+            value = "postgresql+psycopg://" + value.removeprefix("postgresql://")
+        parsed = urlsplit(value)
+        if parsed.hostname and parsed.hostname.endswith(".neon.tech"):
+            query = parse_qsl(parsed.query, keep_blank_values=True)
+            if not any(key.lower() == "sslmode" for key, _ in query):
+                query.append(("sslmode", "require"))
+                value = urlunsplit(parsed._replace(query=urlencode(query)))
         return value
 
     @property
@@ -59,7 +68,13 @@ class Settings(BaseSettings):
 
     @property
     def cookie_samesite(self) -> str:
-        return "none" if self.https_context else "lax"
+        return "none" if self.https_context or self.production else "lax"
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        normalized = origin.strip().rstrip("/")
+        return normalized in self.allowed_origins or bool(
+            re.fullmatch(r"https://(?:[a-z0-9-]+\.)*vercel\.app", normalized, re.IGNORECASE)
+        )
 
     @property
     def production(self) -> bool:

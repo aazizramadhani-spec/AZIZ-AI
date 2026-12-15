@@ -234,7 +234,7 @@ export default function Home() {
         if ([404, 405].includes(response.status)) response = await fetch(apiUrl("/api/chat/messages"), chatRequest);
       } catch (error) {
         if (controller.signal.aborted) throw error;
-        throw new ApiError("Backend AZIZ AI tidak dapat dijangkau. Pastikan FastAPI aktif di localhost:8000.", 0);
+        throw new ApiError("Backend AZIZ AI tidak dapat dijangkau. Pastikan FastAPI aktif dan NEXT_PUBLIC_API_URL sudah benar.", 0);
       }
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => null);

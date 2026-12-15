@@ -2,7 +2,7 @@
 
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ApiError, apiRequest } from "@/app/lib/api";
+import { API_BASE_URL, ApiError, apiRequest } from "@/app/lib/api";
 import {
   ArrowLeft, Check, CircleAlert, Clock3, LogOut, RefreshCw, Search,
   LayoutDashboard, ShieldCheck, Sparkles, Users, Wallet, X,
@@ -16,8 +16,6 @@ type User = {
 type Overview = { total_users: number; active_users: number; pending_users: number; suspended_users: number; quota_used: number; quota_limit: number };
 type SessionUser = { name: string; email: string; role: string };
 type Gate = "checking" | "login" | "owner" | "forbidden" | "offline";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 
 const statusLabels: Record<User["account_status"], string> = {
   PENDING: "Menunggu", ACTIVE: "Aktif", REJECTED: "Ditolak", SUSPENDED: "Ditangguhkan",
@@ -137,7 +135,7 @@ export default function OwnerDashboard() {
         <div className="owner-gate-logo"><ShieldCheck size={23} /></div>
         <span className="owner-kicker">AZIZ AI · OWNER</span>
         <h1>{gate === "offline" ? "Backend belum tersambung" : gate === "forbidden" ? "Akses Owner diperlukan" : gate === "checking" ? "Memeriksa sesi..." : "Masuk ke dashboard Owner"}</h1>
-        <p>{gate === "offline" ? (error || `FastAPI belum merespons di ${API_BASE}. Jalankan backend untuk membuka dashboard.`) : gate === "forbidden" ? "Akun ini tidak memiliki akses ke dashboard Owner." : "Masuk melalui halaman utama. Dashboard ini tersedia untuk akun dengan akses Owner."}</p>
+        <p>{gate === "offline" ? (error || `FastAPI belum merespons di ${API_BASE_URL}. Jalankan backend untuk membuka dashboard.`) : gate === "forbidden" ? "Akun ini tidak memiliki akses ke dashboard Owner." : "Masuk melalui halaman utama. Dashboard ini tersedia untuk akun dengan akses Owner."}</p>
         {gate === "login" && <Link className="owner-primary owner-login-link" href="/">Masuk melalui login AZIZ AI</Link>}
         {gate === "offline" && <button className="owner-primary" onClick={() => { setGate("checking"); loadDashboard().catch(() => setGate("offline")); }}><RefreshCw size={16} /> Coba lagi</button>}
       </section>

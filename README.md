@@ -1,78 +1,71 @@
----
-title: AZIZ AI API
-sdk: docker
-app_port: 7860
----
+# AZIZ AI — Hybrid Local Backend
 
-# AZIZ AI — Hybrid Deployment
+## Arsitektur
 
-## Deployment layout
+- **Frontend:** Next.js di Vercel. Atur `NEXT_PUBLIC_API_URL` ke URL publik tunnel backend.
+- **Backend:** FastAPI berjalan di MacBook pada port `8000`, lalu diekspos lewat Cloudflare Tunnel.
+- **Model:** Ollama tetap berjalan lokal di `http://localhost:11434`; tunnel hanya mengekspos FastAPI.
+- **Database:** PostgreSQL Neon melalui `DATABASE_URL` dengan SSL.
 
-- Deploy this repository to Hugging Face Spaces with the Docker SDK. The root `Dockerfile` starts FastAPI on port `7860` after applying Alembic migrations. A backend-local Dockerfile is also provided for builds whose context is `backend/`.
-- Deploy the Next.js frontend to Vercel and set `NEXT_PUBLIC_API_URL` to the public FastAPI URL.
-- Set backend secrets in Hugging Face Space variables: `DATABASE_URL`, `FRONTEND_URL`, `ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `OLLAMA_BASE_URL`.
-- Configure Google OAuth's authorized redirect URI to exactly match `GOOGLE_REDIRECT_URI`, for example `https://<username>-<space>.hf.space/api/auth/google/callback`.
-- `OLLAMA_BASE_URL` must be reachable by the Hugging Face backend over HTTPS. For local development, the defaults continue to target localhost.
+## Environment variables
 
-Use a cloud PostgreSQL URL in `DATABASE_URL`, preferably `postgresql+psycopg://...`. The backend also normalizes common `postgres://...` and `postgresql://...` URLs to the Psycopg 3 SQLAlchemy dialect.
+### Vercel
 
-Keep credentials in the deployment provider's secret settings or an ignored local `.env`; never commit secrets.
+Atur `NEXT_PUBLIC_API_URL=https://<hostname>.trycloudflare.com`, lalu redeploy frontend setelah nilainya berubah.
 
-## Local development
+### Backend di MacBook
 
-AZIZ AI menggunakan Next.js untuk workspace, FastAPI untuk autentikasi dan orkestrasi chat, PostgreSQL untuk akun serta percakapan, dan Ollama untuk model lokal.
+Salin `backend/.env.example` ke `backend/.env`, lalu isi:
 
-## Struktur
+- `DATABASE_URL`: Neon connection string. Gunakan `sslmode=require`; backend akan menambahkannya otomatis untuk host `*.neon.tech` bila belum ada.
+- `FRONTEND_URL`: domain deployment frontend, misalnya `https://aziz-ai.vercel.app`.
+- `ALLOWED_ORIGINS`: origin tambahan dipisahkan koma. Contoh: `http://localhost:3000,http://localhost:5173,https://aziz-ai.vercel.app`.
+- `GOOGLE_REDIRECT_URI`: URL callback OAuth, misalnya `https://<hostname>.trycloudflare.com/api/auth/google/callback`.
+- `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`: kredensial OAuth rahasia.
+- `OLLAMA_BASE_URL=http://localhost:11434` dan `OLLAMA_MODEL=aziz-qwen3`.
 
-```text
-app/                     Next.js UI prototype
-backend/app/             FastAPI, SQLAlchemy models, API, bootstrap
-backend/migrations/       Alembic PostgreSQL migration
-```
+`FRONTEND_ORIGINS` juga diterima untuk kompatibilitas. CORS mengizinkan localhost port 3000/5173 secara default, domain `*.vercel.app`, dan origin yang dinyatakan melalui konfigurasi. Cookie memakai `SameSite=None; Secure` pada HTTPS/production dan `Lax` pada localhost HTTP.
 
-## Menjalankan backend
+Gunakan `.env` lokal yang diabaikan Git untuk rahasia. Jangan masukkan nilai rahasia ke `.env.example`, Vercel, atau Git commit.
 
-Gunakan Python 3.12+ dan OrbStack. UI dapat dilihat tanpa menyalakan backend atau database. Untuk menjalankan PostgreSQL, dari folder `backend`:
+## Menjalankan backend dan tunnel
+
+Pasang Ollama dan `cloudflared` terlebih dahulu. Di macOS, Cloudflare Tunnel dapat dipasang dengan Homebrew:
 
 ```bash
+brew install cloudflared
+```
+
+Siapkan backend satu kali:
+
+```bash
+cd backend
 cp .env.example .env
-```
-
-Isi `POSTGRES_PASSWORD`, samakan password tersebut dengan `DATABASE_URL`, lalu atur `BOOTSTRAP_OWNER_EMAIL` dan `BOOTSTRAP_OWNER_PASSWORD` (minimal 12 karakter). `.env` tidak disimpan di Git. Pastikan context `orbstack` aktif melalui `docker context ls`, lalu jalankan:
-
-```bash
-docker compose config --quiet
-docker compose up -d postgres
-docker ps --filter name=aziz_ai_postgres
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/alembic upgrade head
-.venv/bin/python -m app.bootstrap_owner
-.venv/bin/uvicorn app.main:app --reload
+source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+python -m app.bootstrap_owner
+cd ..
 ```
 
-API tersedia di `http://localhost:8000`; `/health` memeriksa proses API. Bootstrap dapat dijalankan ulang: akun yang sudah ada tidak diubah atau dipromosikan. Jika konfigurasi email/password tidak disediakan, perintah bootstrap berhenti tanpa membuat Owner.
-
-## API inti
-
-- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- `GET /api/users/me`, `GET /api/users/me/quota`
-- `GET /api/owner/overview`, `GET /api/owner/users`, `GET /api/owner/users/{id}`
-- `PATCH /api/owner/users/{id}/status`, `PATCH /api/owner/users/{id}/quota`
-
-Session berupa token acak yang disimpan sebagai hash di PostgreSQL dan dikirim lewat cookie HttpOnly. CORS menerima `FRONTEND_URL`, `FRONTEND_ORIGINS`, dan `ALLOWED_ORIGINS`; cookie menjadi `SameSite=None; Secure` bila URL HTTPS terdeteksi, dan tetap `Lax` untuk localhost HTTP. Rate limit auth masih in-process dan harus diganti/ditambah limiter bersama sebelum deployment multi-worker.
-
-## Frontend
-
-Frontend membutuhkan Node.js dan npm:
+Pastikan `.env` berisi Neon URL dan kredensial OAuth yang sesuai, lalu jalankan dari root repositori:
 
 ```bash
-node -v
-npm -v
+./run_local_tunnel.sh
+```
+
+Script menjalankan Uvicorn di `0.0.0.0:8000` dan `cloudflared tunnel --url http://localhost:8000`. Salin hostname `https://...trycloudflare.com` dari output ke `NEXT_PUBLIC_API_URL` di Vercel dan sesuaikan `GOOGLE_REDIRECT_URI` di `backend/.env` serta Google Cloud Console.
+
+Quick Tunnel menghasilkan hostname sementara yang dapat berubah setelah tunnel dimulai ulang. Setelah mengubah `backend/.env`, mulai ulang script. URL publik diperlukan agar Vercel dapat menghubungi backend; model Ollama sendiri tetap hanya di localhost MacBook.
+
+## Development lokal
+
+Frontend default mengarah ke `http://localhost:8000`. Jalankan Next.js dengan:
+
+```bash
 npm install
 npm run dev
 ```
 
-Jika terminal menampilkan `command not found: npm`, pasang Node.js LTS lalu tutup dan buka kembali terminal VS Code. Jika Node sudah terpasang, cek `node -v` dan `npm -v` untuk memastikan keduanya ada di `PATH`.
-
-Dashboard Owner tersedia di `/owner`; halaman itu memerlukan backend aktif dan login dengan akun Owner. API frontend menggunakan `http://localhost:8000` secara default, atau dapat dioverride melalui `NEXT_PUBLIC_API_URL` (alias lama `NEXT_PUBLIC_API_BASE_URL` juga didukung). Untuk produksi, set `NEXT_PUBLIC_API_URL` ke URL HTTPS Hugging Face Space.
+Variabel API frontend adalah `NEXT_PUBLIC_API_URL`; alias lama `NEXT_PUBLIC_API_BASE_URL` juga tetap didukung.

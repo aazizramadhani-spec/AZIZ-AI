@@ -35,6 +35,7 @@ app = FastAPI(title="AZIZ AI API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
+    allow_origin_regex=r"https://(?:[a-zA-Z0-9-]+\.)*vercel\.app",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type"],
@@ -58,7 +59,7 @@ def rate_limit(request: Request, group: str, maximum: int, seconds: int = 60) ->
 @app.middleware("http")
 async def enforce_browser_origin(request: Request, call_next):
     origin = request.headers.get("origin")
-    if request.method in {"POST", "PATCH", "PUT", "DELETE"} and origin and origin.rstrip("/") not in settings.allowed_origins:
+    if request.method in {"POST", "PATCH", "PUT", "DELETE"} and origin and not settings.is_allowed_origin(origin):
         return Response(status_code=403, content='{"detail":"Origin tidak diizinkan."}', media_type="application/json")
     return await call_next(request)
 
