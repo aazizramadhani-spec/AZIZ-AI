@@ -42,6 +42,7 @@ class Settings(BaseSettings):
         elif value.startswith("postgresql://"):
             value = "postgresql+psycopg://" + value.removeprefix("postgresql://")
         parsed = urlsplit(value)
+        # Cloud Neon URLs require TLS; localhost/OrbStack URLs are left unchanged.
         if parsed.hostname and parsed.hostname.endswith(".neon.tech"):
             query = parse_qsl(parsed.query, keep_blank_values=True)
             if not any(key.lower() == "sslmode" for key, _ in query):
