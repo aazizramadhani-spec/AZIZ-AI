@@ -1,0 +1,21 @@
+use_default_settings: true
+
+general:
+  debug: false
+  contact_url: "http://localhost:8080/"
+
+server:
+  secret_key: "replace-with-SEARXNG_SECRET-environment-value"
+  limiter: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json
+  safe_search: 1
+  autocomplete: ""
+
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 10.0

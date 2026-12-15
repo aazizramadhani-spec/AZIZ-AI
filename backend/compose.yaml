@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: aziz_ai_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aziz_ai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: aziz_ai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - aziz_ai_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aziz_ai -d aziz_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: aziz_ai_searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET is required}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+
+volumes:
+  aziz_ai_pgdata:
