@@ -33,7 +33,12 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<Respo
   }
 
   const { path } = await context.params;
-  const upstreamUrl = new URL(`/${path.map(encodeURIComponent).join("/")}`, upstreamBase);
+  // Next strips the `/api` route segment from catch-all params. FastAPI's
+  // application endpoints are mounted under `/api`, so restore it here.
+  // Keep the standalone health endpoint at `/health` for deployment checks.
+  const encodedPath = path.map(encodeURIComponent).join("/");
+  const backendPath = path[0] === "health" ? `/health/${path.slice(1).map(encodeURIComponent).join("/")}`.replace(/\/$/, "") : `/api/${encodedPath}`;
+  const upstreamUrl = new URL(backendPath, upstreamBase);
   upstreamUrl.search = request.nextUrl.search;
 
   const headers = new Headers();
