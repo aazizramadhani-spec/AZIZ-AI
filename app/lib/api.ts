@@ -5,7 +5,13 @@ export class ApiError extends Error {
   }
 }
 
-export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+const configuredApiBase = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+
+// In production, browser requests must stay on the Vercel origin. The Next.js
+// /api proxy forwards them to FastAPI and keeps Safari session cookies first-party.
+export const API_BASE_URL = process.env.NODE_ENV === "production"
+  ? ""
+  : configuredApiBase.replace(/\/$/, "");
 
 export function apiErrorMessage(detail: unknown, fallback: string): string {
   if (typeof detail === "string" && detail.trim()) return detail;

@@ -146,9 +146,9 @@ export default function OwnerDashboard() {
     <aside className="owner-sidebar">
       <Link className="brand-lockup" href="/"><span className="brand-symbol"><Sparkles size={20} /></span><span>AZIZ <b>AI</b></span></Link>
       <div className="owner-side-label">ADMINISTRASI</div>
-      <button className={`owner-nav ${view === "overview" ? "active" : ""}`} aria-current={view === "overview" ? "page" : undefined} onClick={() => setView("overview")}><LayoutDashboard size={17} /> Ringkasan</button>
-      <button className={`owner-nav ${view === "users" ? "active" : ""}`} aria-current={view === "users" ? "page" : undefined} onClick={() => setView("users")}><Users size={17} /> Pengguna <span>{overview?.pending_users ?? 0}</span></button>
-      <button className={`owner-nav ${view === "quotas" ? "active" : ""}`} aria-current={view === "quotas" ? "page" : undefined} onClick={() => setView("quotas")}><Wallet size={17} /> Kuota</button>
+      <button className={`owner-nav ${view === "overview" ? "active" : ""}`} aria-label="Ringkasan" aria-current={view === "overview" ? "page" : undefined} onClick={() => setView("overview")}><LayoutDashboard size={17} /> Ringkasan</button>
+      <button className={`owner-nav ${view === "users" ? "active" : ""}`} aria-label="Pengguna" aria-current={view === "users" ? "page" : undefined} onClick={() => setView("users")}><Users size={17} /> Pengguna <span>{overview?.pending_users ?? 0}</span></button>
+      <button className={`owner-nav ${view === "quotas" ? "active" : ""}`} aria-label="Kuota" aria-current={view === "quotas" ? "page" : undefined} onClick={() => setView("quotas")}><Wallet size={17} /> Kuota</button>
       <div className="owner-sidebar-bottom">
         <div className="owner-session"><span className="account-avatar">AZ</span><div><strong>{sessionUser?.name}</strong><small>Owner</small></div><button aria-label="Keluar" onClick={logout}><LogOut size={16} /></button></div>
       </div>

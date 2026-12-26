@@ -78,6 +78,16 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 700px)");
+    const syncSidebar = (event?: MediaQueryListEvent) => {
+      setSidebarOpen(!(event?.matches ?? mobileQuery.matches));
+    };
+    syncSidebar();
+    mobileQuery.addEventListener("change", syncSidebar);
+    return () => mobileQuery.removeEventListener("change", syncSidebar);
+  }, []);
+
+  useEffect(() => {
     if (!autoScrollRef.current) return;
     const latest = messages[messages.length - 1];
     const behavior: ScrollBehavior = sending && latest?.role === "assistant" && !latest.content ? "smooth" : "auto";
